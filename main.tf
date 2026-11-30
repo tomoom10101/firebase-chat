@@ -189,11 +189,6 @@ resource "google_cloud_run_v2_service_iam_member" "deployer_run_developer" {
   member   = "serviceAccount:${google_service_account.github_deployer.email}"
 }
 
-resource "google_service_account_iam_member" "deployer_act_as_runtime" {
-  service_account_id = "projects/fir-chat-4e112/serviceAccounts/648105866948-compute@developer.gserviceaccount.com"
-  role               = "roles/iam.serviceAccountUser"
-  member             = "serviceAccount:${google_service_account.github_deployer.email}"
-}
 resource "google_iam_workload_identity_pool" "github" {
   workload_identity_pool_id = "github-pool"
 }
