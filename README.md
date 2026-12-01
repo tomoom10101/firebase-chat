@@ -39,7 +39,7 @@ flowchart LR
   CR -- "起動時にキーを読む" --> SM
   CR --> FB["Firebase<br/>Authentication / Firestore<br/>（会員情報・チャット履歴）"]
   CR --> AI["Claude API"]
-  Dev -- "gcloud（キーの登録・交換だけ）" --> SM
+  Dev -- "gcloud（キー登録）" --> SM
 ```
 
 ## アプリの機能
