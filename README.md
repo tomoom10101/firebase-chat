@@ -1,7 +1,7 @@
 # firebase-chat
 
 Google ログインと会員プランに対応した AI チャットアプリです。
-アプリを作って終わりではなく、その上に **インフラのコード管理（Terraform）・監視と予算アラート・CI/CD（鍵を置かない自動デプロイ）** を段階的に積み上げました。
+アプリを作って終わりではなく、その上に **インフラのコード管理（Terraform）・監視と予算アラート・CI/CD（鍵を置かない自動デプロイ）・秘密情報の保管庫管理（Secret Manager）** を段階的に積み上げました。
 
 - 本番 URL：https://firebase-chat-648105866948.asia-northeast1.run.app
 
@@ -21,11 +21,12 @@ flowchart LR
   GH --> TC
   GH --> B
 
-  subgraph GCP["Google Cloud"]
+  subgraph GCP["Google Cloud（Terraform で作成・管理）"]
     WIF["Workload Identity<br/>（GitHub の受付）"]
     SA["github-deployer<br/>（デプロイ専用アカウント）"]
     AR["Artifact Registry<br/>（イメージの置き場）"]
-    CR["Cloud Run<br/>firebase-chat"]
+    CR["Cloud Run<br/>firebase-chat<br/>（専用の実行用アカウントで動く）"]
+    SM["Secret Manager<br/>（Claude API キー）"]
     MON["Cloud Monitoring<br/>ダッシュボード / 5xx アラート"]
     BUD["予算アラート<br/>月 1,000 円"]
     ST["GCS<br/>tfstate"]
@@ -35,9 +36,10 @@ flowchart LR
   SA -- "push" --> AR
   SA -- "イメージ差し替え" --> CR
   AR --> CR
+  CR -- "起動時にキーを読む" --> SM
   CR --> FB["Firebase<br/>Authentication / Firestore<br/>（会員情報・チャット履歴）"]
   CR --> AI["Claude API"]
-  Dev -- "terraform apply" --> GCP
+  Dev -- "gcloud（キーの登録・交換だけ）" --> SM
 ```
 
 ## アプリの機能
@@ -52,7 +54,8 @@ flowchart LR
 | 対象 | 内容 |
 |---|---|
 | Cloud Run | アプリの実行環境。コンテナイメージの差し替えは CI/CD が担当（`ignore_changes`） |
-| サービスアカウント・権限 | 役割ごとにアカウントを分け、必要な権限だけを対象リソースに限定して付与 |
+| サービスアカウント・権限 | 役割ごとにアカウントを分け（デプロイ用・アプリの実行用・予算管理用）、必要な権限だけを対象リソースに限定して付与 |
+| Secret Manager | Claude API キーの保管庫。Terraform で管理するのは「箱」と「読む権限」と「Cloud Run からの参照」だけで、キーの値は扱わない |
 | Workload Identity | GitHub Actions から鍵なしで GCP に入るための受付。このリポジトリからだけ許可 |
 | 監視 | Cloud Monitoring のダッシュボード、5xx エラーのアラート、メール通知 |
 | 予算 | 月 1,000 円の予算に対して 50% / 90% / 100% でメール通知 |
@@ -73,21 +76,26 @@ flowchart LR
 ## セキュリティ
 
 - **GitHub に GCP の鍵を置かない**：Workload Identity で、push のたびに数分だけ有効な通行証を発行
-- **最小権限**：デプロイ用アカウントができるのは、イメージの push と Cloud Run の更新だけ
+- **API キーは保管庫（Secret Manager）にだけ置く**：キーの値は `gcloud` で直接登録し、Terraform を通さないので、tfstate にも Cloud Run の設定にも残らない。Cloud Run は起動時に保管庫から読むだけで、アプリのコードは変えていない
+- **キーの交換はコード修正なし**：保管庫に新しい版を足して、Cloud Run の新しいリビジョンを作るだけ。移行時にキーを交換し、古い記録に残っていたキーは無効化済み
+- **最小権限**：
+  - デプロイ用アカウント：イメージの push、Cloud Run の更新、実行用アカウントの利用だけ
+  - アプリの実行用アカウント：Claude API キーを読む権限だけ（プロジェクト共通のデフォルトアカウントは使わない）
+  - 予算管理用アカウント：予算の作成・更新ができる最小のロール
 - **秘密の値をコードに入れない**：ビルドに必要な設定値は GitHub Secrets に暗号化して保存。`.env.local` は Git にも Docker イメージにも入れない（`.gitignore` / `.dockerignore`）
 - **本番コンテナは root 以外のユーザーで実行**（マルチステージビルドで、実行に必要なファイルだけを入れている）
 
 ## 使用技術
 
 - アプリ：Next.js / TypeScript / Tailwind CSS / Firebase（Authentication・Firestore）/ Claude API
-- インフラ：Google Cloud（Cloud Run・Artifact Registry・Cloud Monitoring・Cloud Billing・GCS）/ Terraform
+- インフラ：Google Cloud（Cloud Run・Artifact Registry・Secret Manager・Cloud Monitoring・Cloud Billing・GCS）/ Terraform
 - CI/CD：GitHub Actions / Docker / Workload Identity 連携
 
 ## 今後の改善
 
-- API キーを Secret Manager で管理する（現在は Cloud Run の環境変数）
-- 予算管理用アカウントの権限をさらに小さくする
+- 開発用と本番用の環境を分ける
 - Terraform の実行も CI から行う（プルリクエストで plan を確認してから apply）
+- ログの監視（エラーログのアラート）
 - Kubernetes（GKE）への移行
 
 ## ローカルでの起動
