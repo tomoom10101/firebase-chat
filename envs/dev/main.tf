@@ -17,3 +17,7 @@ module "firebase_chat" {
   project_id = "fir-chat-dev-261207"
   region     = "asia-northeast1"
 }
+
+output "wif_provider_name" {
+  value = module.firebase_chat.wif_provider_name
+}
