@@ -5,3 +5,8 @@ variable "project_id" {
 variable "region" {
   type = string
 }
+
+variable "notification_email" {
+  type      = string
+  sensitive = true
+}

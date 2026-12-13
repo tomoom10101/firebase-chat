@@ -76,3 +76,86 @@ resource "google_service_account_iam_member" "github_wif_deployer" {
 output "wif_provider_name" {
   value = google_iam_workload_identity_pool_provider.github.name
 }
+
+# 監視：通知先（メール）
+resource "google_monitoring_notification_channel" "email_channel" {
+  project      = var.project_id
+  display_name = "Email Notification"
+  type         = "email"
+  labels = {
+    email_address = var.notification_email
+  }
+}
+
+# 監視：5xx エラーのアラート
+resource "google_monitoring_alert_policy" "error_alert" {
+  project      = var.project_id
+  display_name = "Error Rate Alert"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "5xx errors"
+    condition_threshold {
+      filter = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"firebase-chat\" AND metric.type=\"run.googleapis.com/request_count\" AND metric.labels.response_code_class=\"5xx\""
+      aggregations {
+        alignment_period   = "600s"
+        per_series_aligner = "ALIGN_SUM"
+      }
+      comparison      = "COMPARISON_GT"
+      threshold_value = 5
+      duration        = "60s"
+    }
+  }
+
+  notification_channels = [
+    google_monitoring_notification_channel.email_channel.id
+  ]
+}
+
+# 監視：ダッシュボード（アクセス数・エラー数・応答時間）
+resource "google_monitoring_dashboard" "firebase_chat_dashboard" {
+  project = var.project_id
+  dashboard_json = jsonencode({
+    displayName = "firebase-chat Dashboard"
+    gridLayout = {
+      widgets = [
+        {
+          title = "Request Count"
+          xyChart = {
+            dataSets = [{
+              timeSeriesQuery = {
+                timeSeriesFilter = {
+                  filter = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"firebase-chat\" AND metric.type=\"run.googleapis.com/request_count\""
+                }
+              }
+            }]
+          }
+        },
+        {
+          title = "Error Count"
+          xyChart = {
+            dataSets = [{
+              timeSeriesQuery = {
+                timeSeriesFilter = {
+                  filter = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"firebase-chat\" AND metric.type=\"run.googleapis.com/request_count\" AND metric.labels.response_code_class=\"5xx\""
+                }
+              }
+            }]
+          }
+        },
+        {
+          title = "Latency"
+          xyChart = {
+            dataSets = [{
+              timeSeriesQuery = {
+                timeSeriesFilter = {
+                  filter = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"firebase-chat\" AND metric.type=\"run.googleapis.com/request_latencies\""
+                }
+              }
+            }]
+          }
+        }
+      ]
+    }
+  })
+}
