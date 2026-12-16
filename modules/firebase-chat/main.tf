@@ -159,3 +159,26 @@ resource "google_monitoring_dashboard" "firebase_chat_dashboard" {
     }
   })
 }
+
+resource "google_project_service" "artifactregistry" {
+  project            = var.project_id
+  service            = "artifactregistry.googleapis.com"
+  disable_on_destroy = false
+}
+
+resource "google_artifact_registry_repository" "firebase_chat" {
+  project       = var.project_id
+  location      = var.region
+  repository_id = "firebase-chat"
+  format        = "DOCKER"
+
+  depends_on = [google_project_service.artifactregistry]
+}
+
+resource "google_artifact_registry_repository_iam_member" "deployer_ar_writer" {
+  project    = google_artifact_registry_repository.firebase_chat.project
+  location   = google_artifact_registry_repository.firebase_chat.location
+  repository = google_artifact_registry_repository.firebase_chat.repository_id
+  role       = "roles/artifactregistry.writer"
+  member     = "serviceAccount:${google_service_account.github_deployer.email}"
+}
