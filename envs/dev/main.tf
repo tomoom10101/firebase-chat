@@ -17,6 +17,7 @@ module "firebase_chat" {
   project_id         = "fir-chat-dev-261207"
   region             = "asia-northeast1"
   notification_email = var.notification_email
+  image              = "asia-northeast1-docker.pkg.dev/fir-chat-dev-261207/firebase-chat/firebase-chat:dev-092e526"
 }
 
 output "wif_provider_name" {
