@@ -231,3 +231,10 @@ resource "google_cloud_run_v2_service_iam_member" "deployer_run_developer" {
   role     = "roles/run.developer"
   member   = "serviceAccount:${google_service_account.github_deployer.email}"
 }
+
+# 実行用 SA に、Firestore を読むだけの許可（plan の確認用）
+resource "google_project_iam_member" "runtime_firestore_viewer" {
+  project = var.project_id
+  role    = "roles/datastore.viewer"
+  member  = "serviceAccount:${google_service_account.firebase_chat_runtime.email}"
+}
