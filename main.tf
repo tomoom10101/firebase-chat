@@ -256,3 +256,10 @@ resource "google_service_account_iam_member" "deployer_act_as_firebase_chat_runt
   role               = "roles/iam.serviceAccountUser"
   member             = "serviceAccount:${google_service_account.github_deployer.email}"
 }
+
+# 実行用 SA に、Firestore を読むだけの許可（plan の確認用）
+resource "google_project_iam_member" "runtime_firestore_viewer" {
+  project = "fir-chat-4e112"
+  role    = "roles/datastore.viewer"
+  member  = "serviceAccount:${google_service_account.firebase_chat_runtime.email}"
+}
