@@ -1,11 +1,22 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { NextRequest, NextResponse } from 'next/server';
+import { verifyUser, adminDb } from '../../../../lib/firebase-admin';
 
 const client = new Anthropic();
 
 export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
+  const uid = await verifyUser(request.headers.get('Authorization'));
+  if (!uid) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const userSnap = await adminDb.collection('users').doc(uid).get();
+  if (userSnap.data()?.plan !== 'premium') {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
   let messages: Anthropic.MessageParam[];
   try {
     ({ messages } = await request.json());

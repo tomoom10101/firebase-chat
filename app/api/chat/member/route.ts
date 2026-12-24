@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { verifyUser } from '../../../../lib/firebase-admin';
 
 export async function POST(request: NextRequest) {
+  const uid = await verifyUser(request.headers.get('Authorization'));
+  if (!uid) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   const { messages } = await request.json();
 
   const response = await fetch('https://api.anthropic.com/v1/messages', {

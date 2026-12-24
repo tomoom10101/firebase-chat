@@ -2,6 +2,7 @@
 
 import ReactMarkdown from 'react-markdown';
 import { useState, useEffect } from 'react';
+import { auth } from '../lib/firebase';
 
 type Message = {
   role: 'user' | 'assistant';
@@ -36,11 +37,25 @@ export default function ChatBot({ apiEndpoint, initialMessages, onSaveMessage }:
 
     await onSaveMessage?.(userMessage);
 
+    const token = await auth.currentUser?.getIdToken();
+
     const res = await fetch(apiEndpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: JSON.stringify({ messages: newMessages }),
     });
+
+    if (!res.ok) {
+      setMessages([
+        ...newMessages,
+        { role: 'assistant', content: `エラーが発生しました（${res.status}）` },
+      ]);
+      setIsLoading(false);
+      return;
+    }
 
     const data = await res.json();
     const assistantMessage: Message = { role: 'assistant', content: data.reply };
